@@ -12,8 +12,11 @@ import java.nio.file.Path;
 import java.security.KeyFactory;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
 public class JwtTokenProvider {
 
@@ -24,7 +27,7 @@ public class JwtTokenProvider {
         this.properties = properties;
     }
 
-    public JWTClaimsSet validateToken(String token) {
+    public AuthToken validateToken(String token) {
         if (publicKey == null) {
             publicKey = loadPublicKey(properties.getPublicKey());
         }
@@ -41,7 +44,16 @@ public class JwtTokenProvider {
                     new Date(System.currentTimeMillis() - properties.getExpirationToleranceMs()))) {
                 throw new JwtValidationException("Token expired");
             }
-            return claims;
+
+            String email = claims.getSubject();
+            String rolesStr = (String) claims.getClaim("roles");
+            List<String> roles = (rolesStr != null)
+                    ? Arrays.stream(rolesStr.split(","))
+                            .map(String::trim)
+                            .toList()
+                    : Collections.emptyList();
+
+            return new AuthToken(email, roles, token, expiration);
         } catch (JwtValidationException e) {
             throw e;
         } catch (Exception e) {
