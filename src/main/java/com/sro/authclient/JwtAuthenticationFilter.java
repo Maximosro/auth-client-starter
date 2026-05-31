@@ -1,20 +1,15 @@
 package com.sro.authclient;
 
-import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.List;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -32,19 +27,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
             try {
-                JWTClaimsSet claims = tokenProvider.validateToken(token);
-                String email = claims.getSubject();
-                String rolesStr = (String) claims.getClaim("roles");
-                List<GrantedAuthority> authorities = (rolesStr != null)
-                        ? Arrays.stream(rolesStr.split(","))
-                                .map(String::trim)
-                                .<GrantedAuthority>map(SimpleGrantedAuthority::new)
-                                .toList()
-                        : List.of();
-
-                AuthUser authUser = new AuthUser(email, authorities, token);
+                AuthToken authToken = tokenProvider.validateToken(token);
                 UsernamePasswordAuthenticationToken auth =
-                        new UsernamePasswordAuthenticationToken(authUser, token, authorities);
+                        new UsernamePasswordAuthenticationToken(authToken, token, authToken.getAuthorities());
                 auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (JwtValidationException e) {
